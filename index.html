@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pro Armwrestling Tournament Generator</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,#0f0f0f,#1c1c1c);
+    color: white;
+    text-align: center;
+    margin: 0;
+    padding: 0;
+}
+
+h1 {
+    color: #ff3c00;
+    margin-top: 20px;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 20px;
+}
+
+input, select {
+    padding: 8px;
+    margin: 5px;
+}
+
+button {
+    padding: 8px 14px;
+    margin: 5px;
+    background: #ff3c00;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #ff6a00;
+}
+
+.player-card {
+    display: inline-block;
+    background: #1e1e1e;
+    padding: 10px;
+    margin: 10px;
+    border-radius: 10px;
+    width: 150px;
+}
+
+.player-card img {
+    width: 100%;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.stats {
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.match {
+    background: #1e1e1e;
+    padding: 10px;
+    margin: 10px;
+    border-radius: 10px;
+}
+
+.winner {
+    color: #00ff88;
+    font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<h1>💪 Pro Armwrestling Tournament</h1>
+
+<div class="container">
+
+<h2>Add Competitor</h2>
+<input type="text" id="name" placeholder="Competitor Name">
+<input type="file" id="photo" accept="image/*">
+<button onclick="addPlayer()">Add</button>
+
+<h3>Mode</h3>
+<select id="mode">
+<option value="single">Single Elimination</option>
+<option value="double">Double Elimination</option>
+</select>
+
+<h2>Competitors</h2>
+<div id="players"></div>
+
+<hr>
+
+<button onclick="startTournament()">🏆 Start Tournament</button>
+
+<h2>Bracket</h2>
+<div id="bracket"></div>
+
+</div>
+
+<script>
+let players = [];
+let winnersBracket = [];
+let losersBracket = [];
+
+function randomStat() {
+    return Math.floor(Math.random() * 41) + 60; // 60–100
+}
+
+function addPlayer() {
+    const name = document.getElementById("name").value;
+    const photoInput = document.getElementById("photo");
+
+    if (!name || !photoInput.files[0]) {
+        alert("Add name and photo");
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        players.push({
+            name: name,
+            photo: e.target.result,
+            strength: randomStat(),
+            endurance: randomStat(),
+            technique: randomStat()
+        });
+        displayPlayers();
+    }
+    reader.readAsDataURL(photoInput.files[0]);
+
+    document.getElementById("name").value = "";
+    document.getElementById("photo").value = "";
+}
+
+function displayPlayers() {
+    const container = document.getElementById("players");
+    container.innerHTML = "";
+    players.forEach(p => {
+        container.innerHTML += `
+            <div class="player-card">
+                <img src="${p.photo}">
+                <div>${p.name}</div>
+                <div class="stats">
+                    STR: ${p.strength}<br>
+                    TEC: ${p.technique}<br>
+                    END: ${p.endurance}
+                </div>
+            </div>
+        `;
+    });
+}
+
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+function calculateScore(p) {
+    return (
+        p.strength * 0.4 +
+        p.technique * 0.35 +
+        p.endurance * 0.25 +
+        Math.random() * 10
+    );
+}
+
+function simulateMatch(p1, p2) {
+    return calculateScore(p1) > calculateScore(p2) ? p1 : p2;
+}
+
+function startTournament() {
+    if (players.length < 2) {
+        alert("Need at least 2 players");
+        return;
+    }
+
+    shuffle(players);
+
+    const mode = document.getElementById("mode").value;
+    winnersBracket = [...players];
+    losersBracket = [];
+
+    document.getElementById("bracket").innerHTML = "";
+    runWinnersBracket(mode);
+}
+
+function runWinnersBracket(mode) {
+    let nextRound = [];
+
+    for (let i = 0; i < winnersBracket.length; i += 2) {
+        if (!winnersBracket[i+1]) {
+            nextRound.push(winnersBracket[i]);
+            continue;
+        }
+
+        let p1 = winnersBracket[i];
+        let p2 = winnersBracket[i+1];
+        let winner = simulateMatch(p1, p2);
+        let loser = winner === p1 ? p2 : p1;
+
+        displayMatch(p1, p2, winner);
+
+        nextRound.push(winner);
+
+        if (mode === "double") {
+            losersBracket.push(loser);
+        }
+    }
+
+    winnersBracket = nextRound;
+
+    if (winnersBracket.length > 1) {
+        runWinnersBracket(mode);
+    } else {
+        if (mode === "double" && losersBracket.length > 1) {
+            runLosersBracket();
+        } else {
+            displayChampion(winnersBracket[0]);
+        }
+    }
+}
+
+function runLosersBracket() {
+    let nextRound = [];
+
+    for (let i = 0; i < losersBracket.length; i += 2) {
+        if (!losersBracket[i+1]) {
+            nextRound.push(losersBracket[i]);
+            continue;
+        }
+
+        let p1 = losersBracket[i];
+        let p2 = losersBracket[i+1];
+        let winner = simulateMatch(p1, p2);
+
+        displayMatch(p1, p2, winner, true);
+
+        nextRound.push(winner);
+    }
+
+    losersBracket = nextRound;
+
+    if (losersBracket.length > 1) {
+        runLosersBracket();
+    } else {
+        let finalWinner = simulateMatch(winnersBracket[0], losersBracket[0]);
+        displayMatch(winnersBracket[0], losersBracket[0], finalWinner);
+        displayChampion(finalWinner);
+    }
+}
+
+function displayMatch(p1, p2, winner, isLosers = false) {
+    document.getElementById("bracket").innerHTML += `
+        <div class="match">
+            ${isLosers ? "<strong>Losers Bracket</strong><br>" : ""}
+            ${p1.name} vs ${p2.name}<br>
+            <span class="winner">Winner: ${winner.name}</span>
+        </div>
+    `;
+}
+
+function displayChampion(player) {
+    document.getElementById("bracket").innerHTML += `
+        <h2 style="color:#00ff88;">🏆 Champion: ${player.name}</h2>
+    `;
+}
+</script>
+
+</body>
+</html>
